@@ -4,6 +4,7 @@ import { Search, FilterX, Clock, Sunrise, Sun, Moon, ArrowRight, ShieldCheck, Us
 
 import { DietType, Category, MealType, Tiffin } from "@/data/tiffins";
 import { api } from "@/api/client";
+import { WeeklyMenuSection } from "@/components/WeeklyMenuSection";
 
 export const Route = createFileRoute("/tiffins/")({
   component: TiffinsPage,
@@ -141,6 +142,9 @@ function TiffinsPage() {
             </div>
           </div>
         </div>
+
+        {/* Weekly Mess Menu Image */}
+        <WeeklyMenuSection className="mb-8" />
 
         {/* Filters and Search Area */}
         <div className="glass-panel mb-8 flex flex-col gap-4 rounded-2xl p-4 shadow-sm border border-border/40">

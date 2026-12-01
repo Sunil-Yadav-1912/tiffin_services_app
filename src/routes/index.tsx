@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import heroImage from "@/assets/tiffin-hero.jpg";
 import { Tiffin } from "@/data/tiffins";
 import { api } from "@/api/client";
+import { WeeklyMenuSection } from "@/components/WeeklyMenuSection";
 import {
   Accordion,
   AccordionContent,
@@ -319,6 +320,11 @@ function Index() {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* WEEKLY MESS MENU */}
+      <section id="weekly-menu" className="relative z-10 mx-auto max-w-6xl px-4 py-6 sm:px-6">
+        <WeeklyMenuSection />
       </section>
 
       {/* POPULAR TIFFINS */}
