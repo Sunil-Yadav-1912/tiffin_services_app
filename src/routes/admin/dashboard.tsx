@@ -358,9 +358,19 @@ function AdminDashboard() {
                       }`}
                     >
                       <div className={`shrink-0 mt-0.5 flex h-8 w-8 items-center justify-center rounded-full ${
-                        notif.type === "new_customer" ? "bg-green-100 text-green-600" : "bg-brand/10 text-brand-deep"
+                        notif.type === "new_customer"
+                          ? "bg-green-100 text-green-600"
+                          : notif.type === "leave_request" || notif.type === "leave_cancelled"
+                            ? "bg-blue-100 text-blue-600"
+                            : "bg-brand/10 text-brand-deep"
                       }`}>
-                        {notif.type === "new_customer" ? <UserPlus size={15} /> : <Bell size={15} />}
+                        {notif.type === "new_customer" ? (
+                          <UserPlus size={15} />
+                        ) : notif.type === "leave_request" || notif.type === "leave_cancelled" ? (
+                          <Plane size={15} />
+                        ) : (
+                          <Bell size={15} />
+                        )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5 sm:gap-2">
@@ -894,9 +904,19 @@ function AdminDashboard() {
                 }`}
               >
                 <div className={`shrink-0 mt-0.5 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full ${
-                  notif.type === "new_customer" ? "bg-green-100 text-green-600" : "bg-brand/10 text-brand-deep"
+                  notif.type === "new_customer"
+                    ? "bg-green-100 text-green-600"
+                    : notif.type === "leave_request" || notif.type === "leave_cancelled"
+                      ? "bg-blue-100 text-blue-600"
+                      : "bg-brand/10 text-brand-deep"
                 }`}>
-                  {notif.type === "new_customer" ? <UserPlus size={16} /> : <Bell size={16} />}
+                  {notif.type === "new_customer" ? (
+                    <UserPlus size={16} />
+                  ) : notif.type === "leave_request" || notif.type === "leave_cancelled" ? (
+                    <Plane size={16} />
+                  ) : (
+                    <Bell size={16} />
+                  )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">

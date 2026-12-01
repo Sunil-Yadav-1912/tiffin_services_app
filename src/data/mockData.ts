@@ -2,7 +2,7 @@ export type UserRole = "Admin" | "Customer";
 
 export interface AppNotification {
   id: string;
-  type: "new_customer" | "order" | "general";
+  type: "new_customer" | "leave_request" | "leave_cancelled" | "order" | "general";
   title: string;
   message: string;
   createdAt: string; // ISO datetime string
