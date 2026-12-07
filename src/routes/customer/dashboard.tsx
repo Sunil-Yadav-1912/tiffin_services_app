@@ -23,6 +23,7 @@ function CustomerDashboard() {
   const [tiffins, setTiffins] = useState<any[]>([]);
   const [customerBills, setCustomerBills] = useState<any[]>([]);
   const [billingTab, setBillingTab] = useState<"current" | "past">("current");
+  const [logsTab, setLogsTab] = useState<"deliveries" | "leaves">("deliveries");
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
 
   // Edit form state
@@ -225,6 +226,15 @@ function CustomerDashboard() {
               <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Current Plan</p>
               <p className="font-medium text-brand-deep">{tiffinNames || "None Selected"}</p>
             </div>
+            {currentUser.createdAt && (
+              <div>
+                <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Joined On</p>
+                <p className="font-medium flex items-center gap-1.5">
+                  <Calendar size={14} className="text-brand-deep shrink-0" />
+                  {format(new Date(currentUser.createdAt), "dd MMM yyyy")}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -439,51 +449,175 @@ function CustomerDashboard() {
           </div>
         </div>
 
-        {/* Logs */}
+        {/* Logs & Leaves */}
         <div className="glass-panel rounded-3xl p-6 shadow-sm flex flex-col h-full md:col-span-1">
-          <h2 className="font-display text-xl font-bold mb-4 flex items-center gap-2">
-            <Calendar size={20} className="text-brand-deep" /> Delivery Logs
-          </h2>
-          <div className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-2 max-h-[500px]">
-            {/* Show active leaves */}
-            {currentUser.leaves && currentUser.leaves.length > 0 && (
-              <div className="mb-4 space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Active Leaves</p>
-                {currentUser.leaves.map(leave => (
-                  <div key={leave.id} className="flex items-center justify-between bg-blue-500/10 text-blue-700 text-xs px-3 py-2 rounded-lg font-medium border border-blue-500/20">
-                    <span className="flex items-center gap-2">
-                      <Plane size={14} /> {format(new Date(leave.from), "MMM d")} - {format(new Date(leave.to), "MMM d")}
-                    </span>
-                    <button 
-                      onClick={() => deleteLeave(leave.id)}
-                      className="text-blue-500/50 hover:text-red-500 transition-colors p-1"
-                      title="Delete Cancellation Request"
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <h2 className="font-display text-xl font-bold flex items-center gap-2">
+              <Calendar size={20} className="text-brand-deep" />
+              {logsTab === "deliveries" ? "Delivery Logs" : "Leaves & History"}
+            </h2>
+            <div className="flex rounded-xl bg-foreground/5 p-1 border border-border/50 text-xs font-bold self-start sm:self-auto">
+              <button
+                type="button"
+                onClick={() => setLogsTab("deliveries")}
+                className={`px-2.5 py-1 rounded-lg transition ${
+                  logsTab === "deliveries" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Deliveries
+              </button>
+              <button
+                type="button"
+                onClick={() => setLogsTab("leaves")}
+                className={`px-2.5 py-1 rounded-lg transition flex items-center gap-1 ${
+                  logsTab === "leaves" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Leaves
+                {(currentUser.leaves?.length || 0) > 0 && (
+                  <span className="bg-blue-600 text-white text-[10px] px-1.5 rounded-full font-bold">
+                    {currentUser.leaves?.length}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
 
-            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mt-4 mb-2">History</p>
-            {userLogs.length === 0 ? (
-              <p className="text-sm text-foreground/50 text-center py-8">No delivery logs found.</p>
-            ) : (
-              userLogs.map(log => {
-                const displayStatus = log.status === 'Cancelled' ? 'Cancelled' : 'Delivered';
-                return (
-                  <div key={log.id} className="flex items-center justify-between p-3 rounded-xl bg-foreground/5 hover:bg-foreground/10 transition border border-border/50">
-                    <div>
-                      <p className="text-sm font-semibold">{log.date}</p>
-                      <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
-                        {tiffins.find(t => String(t.id) === String(log.tiffinId))?.name || `Plan ${log.tiffinId}`} - {displayStatus}
-                      </p>
+          <div className="flex-1 overflow-y-auto pr-2 -mr-2 space-y-2 max-h-[500px]">
+            {logsTab === "deliveries" ? (
+              <>
+                {/* Show active/upcoming leaves */}
+                {(() => {
+                  const todayStr = format(new Date(), "yyyy-MM-dd");
+                  const activeLeaves = (currentUser.leaves || []).filter(l => l.to >= todayStr);
+                  if (activeLeaves.length === 0) return null;
+                  return (
+                    <div className="mb-4 space-y-2">
+                      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Active &amp; Upcoming Leaves</p>
+                      {activeLeaves.map(leave => (
+                        <div key={leave.id} className="flex items-center justify-between bg-blue-500/10 text-blue-700 text-xs px-3 py-2 rounded-lg font-medium border border-blue-500/20">
+                          <span className="flex items-center gap-2">
+                            <Plane size={14} /> {format(new Date(leave.from), "MMM d")} - {format(new Date(leave.to), "MMM d, yyyy")}
+                          </span>
+                          <button
+                            onClick={() => deleteLeave(leave.id)}
+                            className="text-blue-500/50 hover:text-red-500 transition-colors p-1"
+                            title="Delete Cancellation Request"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                    {getStatusIcon(displayStatus)}
+                  );
+                })()}
+
+                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mt-4 mb-2">History</p>
+                {userLogs.length === 0 ? (
+                  <p className="text-sm text-foreground/50 text-center py-8">No delivery logs found.</p>
+                ) : (
+                  userLogs.map(log => {
+                    const displayStatus = log.status === 'Cancelled' ? 'Cancelled' : 'Delivered';
+                    return (
+                      <div key={log.id} className="flex items-center justify-between p-3 rounded-xl bg-foreground/5 hover:bg-foreground/10 transition border border-border/50">
+                        <div>
+                          <p className="text-sm font-semibold">{log.date}</p>
+                          <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
+                            {tiffins.find(t => String(t.id) === String(log.tiffinId))?.name || `Plan ${log.tiffinId}`} - {displayStatus}
+                          </p>
+                        </div>
+                        {getStatusIcon(displayStatus)}
+                      </div>
+                    );
+                  })
+                )}
+              </>
+            ) : (
+              (() => {
+                const todayStr = format(new Date(), "yyyy-MM-dd");
+                const allLeaves = [...(currentUser.leaves || [])].sort((a, b) => b.from.localeCompare(a.from));
+                const activeLeaves = allLeaves.filter(l => l.to >= todayStr);
+                const pastLeaves = allLeaves.filter(l => l.to < todayStr);
+
+                if (allLeaves.length === 0) {
+                  return (
+                    <div className="text-center py-10">
+                      <Plane size={28} className="mx-auto text-foreground/20 mb-2" />
+                      <p className="text-sm text-foreground/50">No leaves or meal pauses found.</p>
+                      <p className="text-xs text-muted-foreground mt-1">Use Skip / Pause Tiffin to schedule a leave.</p>
+                    </div>
+                  );
+                }
+
+                const renderLeaveCard = (leave: { id: string; from: string; to: string; createdAt?: string }, isPast: boolean) => {
+                  const days = Math.ceil((new Date(leave.to).getTime() - new Date(leave.from).getTime()) / (1000 * 3600 * 24)) + 1;
+                  const isOngoing = !isPast && leave.from <= todayStr && leave.to >= todayStr;
+                  return (
+                    <div
+                      key={leave.id}
+                      className={`flex items-center justify-between p-3 rounded-xl border text-xs ${
+                        isPast
+                          ? "bg-foreground/5 border-border/40 text-foreground/70"
+                          : "bg-blue-500/10 border-blue-500/20 text-blue-800 dark:text-blue-200"
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 font-semibold">
+                          <Plane size={14} className={isPast ? "text-muted-foreground" : "text-blue-600"} />
+                          <span>
+                            {format(new Date(leave.from), "dd MMM yyyy")} – {format(new Date(leave.to), "dd MMM yyyy")}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                          <span className="font-semibold">{days} day{days > 1 ? "s" : ""}</span>
+                          <span>•</span>
+                          <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            isPast
+                              ? "bg-foreground/10 text-foreground/60"
+                              : isOngoing
+                                ? "bg-amber-100 text-amber-700"
+                                : "bg-blue-100 text-blue-700"
+                          }`}>
+                            {isPast ? "Completed" : isOngoing ? "Ongoing" : "Upcoming"}
+                          </span>
+                          {leave.createdAt && (
+                            <>
+                              <span>•</span>
+                              <span>Applied {format(new Date(leave.createdAt), "dd MMM")}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      {!isPast && (
+                        <button
+                          onClick={() => deleteLeave(leave.id)}
+                          className="text-blue-500/60 hover:text-red-500 transition-colors p-1.5"
+                          title="Cancel Leave Request"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  );
+                };
+
+                return (
+                  <div className="space-y-4">
+                    {activeLeaves.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Active &amp; Upcoming</p>
+                        {activeLeaves.map(l => renderLeaveCard(l, false))}
+                      </div>
+                    )}
+                    {pastLeaves.length > 0 && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Past Leave History</p>
+                        {pastLeaves.map(l => renderLeaveCard(l, true))}
+                      </div>
+                    )}
                   </div>
                 );
-              })
+              })()
             )}
           </div>
         </div>

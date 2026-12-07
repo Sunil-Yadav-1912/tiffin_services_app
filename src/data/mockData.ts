@@ -20,7 +20,7 @@ export interface User {
   address?: string;
   tiffinIds?: string[];
   advancePayment?: number;
-  leaves?: { id: string; from: string; to: string }[];
+  leaves?: { id: string; from: string; to: string; createdAt?: string }[];
   createdAt?: string;
 }
 

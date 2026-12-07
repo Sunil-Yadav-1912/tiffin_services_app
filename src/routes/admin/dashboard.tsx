@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useApp } from "@/context/AppContext";
 import { useEffect, useState, useMemo } from "react";
-import { Users, CalendarCheck, FileText, Trash2, Edit, Plane, UserIcon, CheckCircle2, Clock, Bell, BellDot, UserPlus, Check, Volume2, Mail } from "lucide-react";
+import { Users, CalendarCheck, FileText, Trash2, Edit, Plane, UserIcon, CheckCircle2, Clock, Bell, BellDot, UserPlus, Check, Volume2, Mail, Search, X } from "lucide-react";
 import { User, TiffinStatus, AppNotification } from "@/data/mockData";
 import { DatePicker } from "@/components/ui/date-picker";
 import { format, formatDistanceToNow } from "date-fns";
@@ -22,6 +22,13 @@ function AdminDashboard() {
   const [sendingBillingEmail, setSendingBillingEmail] = useState(false);
   const [bills, setBills] = useState<any[]>([]);
   const [tiffins, setTiffins] = useState<any[]>([]);
+
+  // Search & Filter State across lists
+  const [deliverySearch, setDeliverySearch] = useState("");
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [billingSearch, setBillingSearch] = useState("");
+  const [leaveSearch, setLeaveSearch] = useState("");
+  const [leaveFilterTab, setLeaveFilterTab] = useState<"all" | "active" | "past">("all");
   
   // Notification Panel & Alert State
   const [isNotifOpen, setIsNotifOpen] = useState(false);
@@ -451,9 +458,17 @@ function AdminDashboard() {
             <h2 className="font-display text-xl font-bold flex items-center gap-2">
               <CalendarCheck size={20} className="text-brand-deep" /> Daily Delivery Marking
             </h2>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold">Select Date:</span>
-              <DatePicker date={selectedDate} setDate={setSelectedDate} />
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <UserSearchInput
+                value={deliverySearch}
+                onChange={setDeliverySearch}
+                placeholder="Search customer or plan..."
+                className="w-full sm:w-56"
+              />
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold">Select Date:</span>
+                <DatePicker date={selectedDate} setDate={setSelectedDate} />
+              </div>
             </div>
           </div>
 
@@ -478,6 +493,12 @@ function AdminDashboard() {
                       const t = tiffins.find(item => String(item.id) === String(tId));
                       return t ? (t.category === "Monthly" || Number(t.price) >= 500 || t.name.toLowerCase().includes("monthly") || t.name.toLowerCase().includes("combo") || t.name.toLowerCase().includes("plan")) : false;
                     });
+                    const planNames = subscribedMessIds
+                      .map(id => tiffins.find(t => String(t.id) === String(id))?.name || "")
+                      .join(", ");
+                    if (!matchesUserSearch(cust, deliverySearch, planNames)) {
+                      return [];
+                    }
                     return subscribedMessIds.map(tId => ({ cust, tiffinId: tId }));
                   });
 
@@ -613,37 +634,67 @@ function AdminDashboard() {
               </DialogContent>
             </Dialog>
           </div>
-          <div className="space-y-3">
-            {customers.map(cust => {
-              const custPlanNames = tiffins
-                .filter(t => (cust.tiffinIds || []).includes(String(t.id)))
-                .map(t => t.name)
-                .join(", ");
+          <UserSearchInput
+            value={customerSearch}
+            onChange={setCustomerSearch}
+            placeholder="Search by name, phone, email, address or plan..."
+            className="mb-3"
+          />
+          <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
+            {(() => {
+              const filteredCustomers = customers.filter(cust => {
+                const custPlanNames = tiffins
+                  .filter(t => (cust.tiffinIds || []).includes(String(t.id)))
+                  .map(t => t.name)
+                  .join(", ");
+                return matchesUserSearch(cust, customerSearch, custPlanNames);
+              });
 
-              return (
-                <div key={cust.id} className="flex items-center justify-between p-3 rounded-xl bg-foreground/5 border border-border/50">
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-semibold">{cust.name}</p>
-                    <p className="text-xs text-foreground/60">{cust.phone || cust.email} {cust.address ? `• ${cust.address}` : ''}</p>
-                    {custPlanNames && (
-                      <p className="text-[11px] font-semibold text-brand-deep">{custPlanNames}</p>
-                    )}
+              if (filteredCustomers.length === 0) {
+                return (
+                  <p className="text-sm text-muted-foreground py-4 text-center">
+                    {customerSearch ? "No matching customers found." : "No customers available."}
+                  </p>
+                );
+              }
+
+              return filteredCustomers.map(cust => {
+                const custPlanNames = tiffins
+                  .filter(t => (cust.tiffinIds || []).includes(String(t.id)))
+                  .map(t => t.name)
+                  .join(", ");
+
+                return (
+                  <div key={cust.id} className="flex items-center justify-between p-3 rounded-xl bg-foreground/5 border border-border/50">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <p className="text-sm font-semibold">{cust.name}</p>
+                        {cust.createdAt && (
+                          <span className="text-[10px] font-semibold bg-foreground/5 text-foreground/60 px-2 py-0.5 rounded-full border border-border/40">
+                            Joined {format(new Date(cust.createdAt), "dd MMM yyyy")}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-foreground/60">{cust.phone || cust.email} {cust.address ? `• ${cust.address}` : ''}</p>
+                      {custPlanNames && (
+                        <p className="text-[11px] font-semibold text-brand-deep">{custPlanNames}</p>
+                      )}
+                    </div>
+                    <div className="flex gap-2">
+                      <button onClick={() => openCustEdit(cust)} className="p-2 text-foreground/50 hover:text-brand-deep transition" title="Edit Customer">
+                        <Edit size={16} />
+                      </button>
+                      <button 
+                        onClick={() => deleteUser(cust.id)}
+                        className="p-2 text-foreground/50 hover:text-red-500 transition" title="Delete User"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex gap-2">
-                    <button onClick={() => openCustEdit(cust)} className="p-2 text-foreground/50 hover:text-brand-deep transition" title="Edit Customer">
-                      <Edit size={16} />
-                    </button>
-                    <button 
-                      onClick={() => deleteUser(cust.id)}
-                      className="p-2 text-foreground/50 hover:text-red-500 transition" title="Delete User"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-            {customers.length === 0 && <p className="text-sm text-muted-foreground">No customers available.</p>}
+                );
+              });
+            })()}
           </div>
         </div>
 
@@ -703,6 +754,12 @@ function AdminDashboard() {
               </div>
             </div>
             
+            <UserSearchInput
+              value={billingSearch}
+              onChange={setBillingSearch}
+              placeholder="Search billing customer or plan..."
+              className="mb-3"
+            />
             <table className="w-full text-sm">
               <thead className="border-b border-border/50">
                 <tr>
@@ -714,57 +771,70 @@ function AdminDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/20">
-                {messCustomers.map(cust => {
-                  const bill = getCustomerBill(cust.id);
-                  const custMessTiffins = tiffins.filter(t => (cust.tiffinIds || []).includes(String(t.id)));
-                  const monthlyTotal = custMessTiffins.reduce((s, t) => s + Number(t.price || 0), 0);
-                  const advanceApplied = bill && bill.advance_deducted !== undefined 
-                    ? bill.advance_deducted 
-                    : Math.min(monthlyTotal, cust.advancePayment || 0);
-                  const totalAmt = bill ? bill.total_amount : monthlyTotal;
-                  const payable = bill ? bill.payable_amount : Math.max(0, totalAmt - advanceApplied);
+                {(() => {
+                  const filteredBillingCustomers = messCustomers.filter(cust => {
+                    const custPlanNames = tiffins
+                      .filter(t => (cust.tiffinIds || []).includes(String(t.id)))
+                      .map(t => t.name)
+                      .join(", ");
+                    return matchesUserSearch(cust, billingSearch, custPlanNames);
+                  });
 
-                  return (
-                    <tr key={cust.id} className="hover:bg-foreground/5 transition">
-                      <td className="py-2.5 font-medium">
-                        <div>{cust.name}</div>
-                        <div className="text-[10px] text-muted-foreground font-normal">
-                          {custMessTiffins.map(t => t.name).join(", ")}
-                        </div>
-                      </td>
-                      <td className="py-2.5 text-right text-foreground">
-                        ₹{totalAmt}
-                      </td>
-                      <td className="py-2.5 text-right text-green-600">
-                        {advanceApplied > 0 ? `-₹${advanceApplied}` : "--"}
-                      </td>
-                      <td className="py-2.5 text-right font-bold text-brand-deep">
-                        ₹{payable}
-                      </td>
-                      <td className="py-2.5 text-right">
-                        {bill ? (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleBillStatus(bill.id, bill.status)}
-                            className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold transition shadow-sm ${
-                              bill.status === "Paid" 
-                                ? "bg-green-100 text-green-700 hover:bg-green-200" 
-                                : "bg-amber-100 text-amber-700 hover:bg-amber-200"
-                            }`}
-                            title="Click to toggle Paid/Unpaid"
-                          >
-                            {bill.status}
-                          </button>
-                        ) : (
-                          <span className="text-[10px] text-muted-foreground italic">Live Est.</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-                {messCustomers.length === 0 && (
-                  <tr><td colSpan={5} className="text-center py-4 text-muted-foreground">No active mess subscribers found.</td></tr>
-                )}
+                  if (filteredBillingCustomers.length === 0) {
+                    return (
+                      <tr><td colSpan={5} className="text-center py-4 text-muted-foreground">{billingSearch ? "No matching customers found." : "No active mess subscribers found."}</td></tr>
+                    );
+                  }
+
+                  return filteredBillingCustomers.map(cust => {
+                    const bill = getCustomerBill(cust.id);
+                    const custMessTiffins = tiffins.filter(t => (cust.tiffinIds || []).includes(String(t.id)));
+                    const monthlyTotal = custMessTiffins.reduce((s, t) => s + Number(t.price || 0), 0);
+                    const advanceApplied = bill && bill.advance_deducted !== undefined 
+                      ? bill.advance_deducted 
+                      : Math.min(monthlyTotal, cust.advancePayment || 0);
+                    const totalAmt = bill ? bill.total_amount : monthlyTotal;
+                    const payable = bill ? bill.payable_amount : Math.max(0, totalAmt - advanceApplied);
+
+                    return (
+                      <tr key={cust.id} className="hover:bg-foreground/5 transition">
+                        <td className="py-2.5 font-medium">
+                          <div>{cust.name}</div>
+                          <div className="text-[10px] text-muted-foreground font-normal">
+                            {custMessTiffins.map(t => t.name).join(", ")}
+                          </div>
+                        </td>
+                        <td className="py-2.5 text-right text-foreground">
+                          ₹{totalAmt}
+                        </td>
+                        <td className="py-2.5 text-right text-green-600">
+                          {advanceApplied > 0 ? `-₹${advanceApplied}` : "--"}
+                        </td>
+                        <td className="py-2.5 text-right font-bold text-brand-deep">
+                          ₹{payable}
+                        </td>
+                        <td className="py-2.5 text-right">
+                          {bill ? (
+                            <button
+                              type="button"
+                              onClick={() => handleToggleBillStatus(bill.id, bill.status)}
+                              className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold transition shadow-sm ${
+                                bill.status === "Paid" 
+                                  ? "bg-green-100 text-green-700 hover:bg-green-200" 
+                                  : "bg-amber-100 text-amber-700 hover:bg-amber-200"
+                              }`}
+                              title="Click to toggle Paid/Unpaid"
+                            >
+                              {bill.status}
+                            </button>
+                          ) : (
+                            <span className="text-[10px] text-muted-foreground italic">Live Est.</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  });
+                })()}
               </tbody>
             </table>
           </div>
@@ -781,6 +851,125 @@ function AdminDashboard() {
           </div>
         </div>
 
+        {/* Customer Leaves & History */}
+        <div className="glass-panel rounded-3xl p-6 shadow-sm lg:col-span-2">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+            <h2 className="font-display text-xl font-bold flex items-center gap-2">
+              <Plane size={20} className="text-brand-deep" /> Customer Leaves &amp; History
+            </h2>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <UserSearchInput
+                value={leaveSearch}
+                onChange={setLeaveSearch}
+                placeholder="Search customer..."
+                className="w-full sm:w-56"
+              />
+              <div className="flex rounded-xl bg-foreground/5 p-1 border border-border/50 text-xs font-bold self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={() => setLeaveFilterTab("all")}
+                  className={`px-3 py-1 rounded-lg transition ${leaveFilterTab === "all" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLeaveFilterTab("active")}
+                  className={`px-3 py-1 rounded-lg transition ${leaveFilterTab === "active" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  Active / Upcoming
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLeaveFilterTab("past")}
+                  className={`px-3 py-1 rounded-lg transition ${leaveFilterTab === "past" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  Past History
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {(() => {
+            const todayStr = format(new Date(), "yyyy-MM-dd");
+            const allLeaveEntries = customers
+              .flatMap(cust =>
+                (cust.leaves || []).map(leave => ({
+                  cust,
+                  leave,
+                  isPast: leave.to < todayStr,
+                  isOngoing: leave.from <= todayStr && leave.to >= todayStr,
+                }))
+              )
+              .filter(({ cust, isPast }) => {
+                if (!matchesUserSearch(cust, leaveSearch)) return false;
+                if (leaveFilterTab === "active" && isPast) return false;
+                if (leaveFilterTab === "past" && !isPast) return false;
+                return true;
+              })
+              .sort((a, b) => b.leave.from.localeCompare(a.leave.from));
+
+            if (allLeaveEntries.length === 0) {
+              return (
+                <div className="text-center py-8 bg-foreground/5 rounded-2xl border border-border/40">
+                  <p className="text-sm text-muted-foreground">
+                    {leaveSearch ? "No matching customer leaves found." : "No leaves recorded yet."}
+                  </p>
+                </div>
+              );
+            }
+
+            return (
+              <div className="overflow-x-auto max-h-[380px] overflow-y-auto pr-1">
+                <table className="w-full text-sm text-left">
+                  <thead className="text-xs text-muted-foreground uppercase bg-foreground/5">
+                    <tr>
+                      <th className="px-4 py-3 font-semibold rounded-tl-xl">Customer</th>
+                      <th className="px-4 py-3 font-semibold">Leave Period</th>
+                      <th className="px-4 py-3 font-semibold text-center">Duration</th>
+                      <th className="px-4 py-3 font-semibold text-center">Status</th>
+                      <th className="px-4 py-3 font-semibold rounded-tr-xl text-right hidden sm:table-cell">Applied On</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/50">
+                    {allLeaveEntries.map(({ cust, leave, isPast, isOngoing }) => {
+                      const days = Math.ceil((new Date(leave.to).getTime() - new Date(leave.from).getTime()) / (1000 * 3600 * 24)) + 1;
+                      return (
+                        <tr key={`${cust.id}-${leave.id}`} className="hover:bg-foreground/5 transition">
+                          <td className="px-4 py-3">
+                            <p className="font-semibold text-foreground">{cust.name}</p>
+                            <p className="text-xs text-muted-foreground">{cust.phone || cust.email}</p>
+                          </td>
+                          <td className="px-4 py-3 font-medium">
+                            {format(new Date(leave.from), "dd MMM yyyy")} – {format(new Date(leave.to), "dd MMM yyyy")}
+                          </td>
+                          <td className="px-4 py-3 text-center text-xs font-semibold">
+                            {days} day{days > 1 ? "s" : ""}
+                          </td>
+                          <td className="px-4 py-3 text-center">
+                            <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                              isPast
+                                ? "bg-foreground/10 text-foreground/60"
+                                : isOngoing
+                                  ? "bg-amber-100 text-amber-700"
+                                  : "bg-blue-100 text-blue-700"
+                            }`}>
+                              {isPast ? "Completed" : isOngoing ? "Ongoing" : "Upcoming"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-right text-xs text-muted-foreground hidden sm:table-cell">
+                            {leave.createdAt ? format(new Date(leave.createdAt), "dd MMM yyyy") : "--"}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
+        </div>
+
       </div>
 
       {/* Edit Customer Dialog */}
@@ -791,6 +980,11 @@ function AdminDashboard() {
           </DialogHeader>
           {editingCust && (
             <form onSubmit={handleSaveCust} className="space-y-4 mt-4">
+              {editingCust.createdAt && (
+                <div className="text-xs font-semibold text-muted-foreground bg-foreground/5 px-3 py-2 rounded-xl border border-border/40">
+                  Joined On: <span className="text-foreground">{format(new Date(editingCust.createdAt), "dd MMM yyyy")}</span>
+                </div>
+              )}
               <div className="space-y-2">
                 <label className="text-sm font-semibold">Name</label>
                 <input type="text" required value={custName} onChange={e => setCustName(e.target.value)} className="w-full rounded-xl bg-foreground/5 border-none px-4 py-3 text-sm focus:ring-2 focus:ring-brand-deep/50" />
@@ -961,5 +1155,52 @@ function AdminDashboard() {
       </div>
 
     </main>
+  );
+}
+
+function matchesUserSearch(cust: User, query: string, planNames = ""): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    cust.name.toLowerCase().includes(q) ||
+    (cust.email || "").toLowerCase().includes(q) ||
+    (cust.phone || "").toLowerCase().includes(q) ||
+    (cust.address || "").toLowerCase().includes(q) ||
+    planNames.toLowerCase().includes(q)
+  );
+}
+
+function UserSearchInput({
+  value,
+  onChange,
+  placeholder,
+  className = "",
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  placeholder?: string;
+  className?: string;
+}) {
+  return (
+    <div className={`relative ${className}`}>
+      <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground/40" />
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder || "Search customer..."}
+        className="w-full rounded-xl bg-foreground/5 border border-border/50 py-2 pl-9 pr-8 text-xs sm:text-sm font-medium transition focus:bg-background focus:outline-none focus:ring-2 focus:ring-brand-deep/50"
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-foreground/40 hover:text-foreground transition"
+          aria-label="Clear search"
+        >
+          <X size={14} />
+        </button>
+      )}
+    </div>
   );
 }

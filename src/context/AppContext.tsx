@@ -111,7 +111,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...u,
         tiffinIds: u.tiffins ? u.tiffins.map((t: any) => String(t.id)) : (Array.isArray(u.tiffin_ids) ? u.tiffin_ids.map(String) : []),
         advancePayment: Number(u.advance_payment) || 0,
-        leaves: u.leaves ? u.leaves.map((l: any) => ({ id: String(l.id), from: l.from_date, to: l.to_date })) : [],
+        leaves: u.leaves ? u.leaves.map((l: any) => ({ id: String(l.id), from: l.from_date, to: l.to_date, createdAt: l.created_at })) : [],
         createdAt: u.created_at,
         id: String(u.id)
       })));
@@ -216,7 +216,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ...profileData,
           tiffinIds: profileData.tiffins ? profileData.tiffins.map((t: any) => String(t.id)) : (profileData.tiffin_ids ? profileData.tiffin_ids.map(String) : prev.tiffinIds),
           advancePayment: Number(profileData.advance_payment) || prev.advancePayment || 0,
-          leaves: leavesData.map((l: any) => ({ id: String(l.id), from: l.from_date, to: l.to_date })),
+          leaves: leavesData.map((l: any) => ({ id: String(l.id), from: l.from_date, to: l.to_date, createdAt: l.created_at })),
           createdAt: profileData.created_at || prev.createdAt
         };
       });
