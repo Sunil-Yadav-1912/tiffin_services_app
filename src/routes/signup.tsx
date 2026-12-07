@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useMemo } from "react";
 import { useApp } from "@/context/AppContext";
 import { toast } from "sonner";
-import { ArrowRight, User, Mail, Lock, Phone, MapPin, Loader2, Utensils, ChevronDown, CheckCircle2 } from "lucide-react";
+import { ArrowRight, User, Mail, Lock, Phone, MapPin, Loader2, Utensils, ChevronDown, CheckCircle2, Calendar } from "lucide-react";
 import { tiffins as defaultTiffins, Tiffin } from "@/data/tiffins";
 import { api } from "@/api/client";
 
@@ -11,11 +11,13 @@ export const Route = createFileRoute("/signup")({
 });
 
 function Signup() {
+  const todayStr = new Date().toISOString().split("T")[0];
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [joinedAt, setJoinedAt] = useState(todayStr);
   const [selectedPlanId, setSelectedPlanId] = useState<string>("");
   const [availablePlans, setAvailablePlans] = useState<Tiffin[]>(defaultTiffins);
   const [isLoading, setIsLoading] = useState(false);
@@ -70,6 +72,7 @@ function Signup() {
       password,
       phone,
       address,
+      joined_at: joinedAt,
       tiffinIds: selectedPlanId ? [selectedPlanId] : [],
       tiffin_id: selectedPlanId || undefined,
       tiffin_ids: selectedPlanId ? [selectedPlanId] : []
@@ -170,6 +173,27 @@ function Signup() {
                   onChange={(e) => setAddress(e.target.value)}
                   className="w-full rounded-xl border-none bg-foreground/5 py-3 pl-10 pr-4 text-sm font-medium transition focus:bg-background focus:ring-2 focus:ring-brand-deep/50 min-h-[80px] resize-none"
                   placeholder="Room no, Hostel name, Area"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-semibold text-foreground/80" htmlFor="joined_at">Date of Joining</label>
+                <span className="text-[11px] text-muted-foreground font-medium">When did you start?</span>
+              </div>
+              <div className="relative">
+                <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-foreground/40">
+                  <Calendar size={16} />
+                </div>
+                <input
+                  id="joined_at"
+                  type="date"
+                  value={joinedAt}
+                  max={todayStr}
+                  onChange={(e) => setJoinedAt(e.target.value)}
+                  className="w-full rounded-xl border-none bg-foreground/5 py-3 pl-10 pr-4 text-sm font-medium transition focus:bg-background focus:ring-2 focus:ring-brand-deep/50"
                   required
                 />
               </div>

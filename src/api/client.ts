@@ -300,6 +300,7 @@ export const api = {
     password: string;
     phone?: string;
     address?: string;
+    joined_at?: string;
     tiffin_ids?: string[] | number[];
     tiffin_id?: string | number;
   }) => {

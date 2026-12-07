@@ -29,7 +29,7 @@ function AdminDashboard() {
   const [billingSearch, setBillingSearch] = useState("");
   const [leaveSearch, setLeaveSearch] = useState("");
   const [leaveFilterTab, setLeaveFilterTab] = useState<"all" | "active" | "past">("all");
-  
+
   // Notification Panel & Alert State
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [notifPermission, setNotifPermission] = useState<string>("default");
@@ -56,6 +56,8 @@ function AdminDashboard() {
   const [adminName, setAdminName] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
 
+  const todayDateStr = new Date().toISOString().split("T")[0];
+
   // Add Customer State
   const [isAddCustOpen, setIsAddCustOpen] = useState(false);
   const [addName, setAddName] = useState("");
@@ -65,6 +67,7 @@ function AdminDashboard() {
   const [addAddress, setAddAddress] = useState("");
   const [addTiffins, setAddTiffins] = useState<string[]>([]);
   const [addAdvance, setAddAdvance] = useState<number>(0);
+  const [addJoinedAt, setAddJoinedAt] = useState<string>(todayDateStr);
 
   // Customer Edit State
   const [isCustEditOpen, setIsCustEditOpen] = useState(false);
@@ -74,6 +77,7 @@ function AdminDashboard() {
   const [custAddress, setCustAddress] = useState("");
   const [custTiffins, setCustTiffins] = useState<string[]>([]);
   const [custAdvance, setCustAdvance] = useState<number>(0);
+  const [custJoinedAt, setCustJoinedAt] = useState<string>("");
 
   useEffect(() => {
     if (!currentUser || currentUser.role !== "Admin") {
@@ -115,8 +119,8 @@ function AdminDashboard() {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const val = format(d, "MM-yyyy");
       const label = format(d, "MMMM yyyy");
-      list.push({ 
-        value: val, 
+      list.push({
+        value: val,
         label: i === 0 ? `${label} (Current Month)` : (i === 1 ? `${label} (Last Month)` : label)
       });
     }
@@ -217,22 +221,28 @@ function AdminDashboard() {
     setCustPhone(cust.phone || "");
     setCustAddress(cust.address || "");
     setCustTiffins(cust.tiffinIds || []);
-    setCustAdvance(cust.advancePayment || 0); 
+    setCustAdvance(cust.advancePayment || 0);
+    setCustJoinedAt(cust.createdAt ? cust.createdAt.split("T")[0] : todayDateStr);
     setIsCustEditOpen(true);
   };
 
-  const handleSaveCust = (e: React.FormEvent) => {
+  const handleSaveCust = async (e: React.FormEvent) => {
     e.preventDefault();
     if (editingCust) {
-      updateUser(editingCust.id, {
+      await updateUser(editingCust.id, {
         name: custName,
         phone: custPhone,
         address: custAddress,
         tiffinIds: custTiffins,
-        advancePayment: custAdvance
+        advancePayment: custAdvance,
+        ...(custJoinedAt ? { createdAt: `${custJoinedAt}T00:00:00.000Z` } : {})
       });
       toast.success("Customer profile updated");
       setIsCustEditOpen(false);
+      await fetchCustomers();
+      if (dateStr) {
+        await fetchDailyLogs(dateStr);
+      }
     }
   };
 
@@ -247,41 +257,42 @@ function AdminDashboard() {
         phone: addPhone,
         address: addAddress,
         tiffin_ids: addTiffins,
-        advance_payment: addAdvance
+        advance_payment: addAdvance,
+        ...(addJoinedAt ? { joined_at: addJoinedAt } : {})
       });
       toast.success("Customer added successfully");
       setIsAddCustOpen(false);
       // Reset form
-      setAddName(""); setAddEmail(""); setAddPassword(""); setAddPhone(""); setAddAddress(""); setAddTiffins([]); setAddAdvance(0);
+      setAddName(""); setAddEmail(""); setAddPassword(""); setAddPhone(""); setAddAddress(""); setAddTiffins([]); setAddAdvance(0); setAddJoinedAt(todayDateStr);
       await fetchCustomers();
     } catch (e) {
       toast.error("Failed to add customer");
     }
   };
 
-  const messTiffins = tiffins.filter(t => 
-    t.category === "Monthly" || 
-    Number(t.price) >= 500 || 
-    t.name.toLowerCase().includes("monthly") || 
-    t.name.toLowerCase().includes("combo") || 
+  const messTiffins = tiffins.filter(t =>
+    t.category === "Monthly" ||
+    Number(t.price) >= 500 ||
+    t.name.toLowerCase().includes("monthly") ||
+    t.name.toLowerCase().includes("combo") ||
     t.name.toLowerCase().includes("plan")
   );
 
-  const messCustomers = customers.filter(cust => 
+  const messCustomers = customers.filter(cust =>
     (cust.tiffinIds || []).some(tId => {
       const t = tiffins.find(item => String(item.id) === String(tId));
       return t ? (t.category === "Monthly" || Number(t.price) >= 500 || t.name.toLowerCase().includes("monthly") || t.name.toLowerCase().includes("combo") || t.name.toLowerCase().includes("plan")) : false;
     })
   );
 
-  const calculatedRevenue = bills.length > 0 
-    ? totalRevenue 
+  const calculatedRevenue = bills.length > 0
+    ? totalRevenue
     : messCustomers.reduce((sum, cust) => {
-        const custMessTiffins = tiffins.filter(t => (cust.tiffinIds || []).includes(String(t.id)));
-        const monthlyTotal = custMessTiffins.reduce((s, t) => s + Number(t.price || 0), 0);
-        const advanceApplied = Math.min(monthlyTotal, cust.advancePayment || 0);
-        return sum + Math.max(0, monthlyTotal - advanceApplied);
-      }, 0);
+      const custMessTiffins = tiffins.filter(t => (cust.tiffinIds || []).includes(String(t.id)));
+      const monthlyTotal = custMessTiffins.reduce((s, t) => s + Number(t.price || 0), 0);
+      const advanceApplied = Math.min(monthlyTotal, cust.advancePayment || 0);
+      return sum + Math.max(0, monthlyTotal - advanceApplied);
+    }, 0);
 
   return (
     <main className="relative z-10 mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -290,7 +301,7 @@ function AdminDashboard() {
           <h1 className="font-display text-3xl font-bold tracking-tight text-foreground">Admin Dashboard</h1>
           <p className="text-sm font-medium text-foreground/90 mt-1">Manage customers, tiffins, and billing.</p>
         </div>
-        
+
         <div className="flex items-center gap-2">
           {/* Bell Notification Button */}
           <Dialog open={isNotifOpen} onOpenChange={setIsNotifOpen}>
@@ -358,19 +369,17 @@ function AdminDashboard() {
                     <div
                       key={notif.id}
                       onClick={() => !notif.read && markNotificationRead(notif.id)}
-                      className={`flex gap-2.5 sm:gap-3 p-3 rounded-xl border cursor-pointer transition ${
-                        notif.read
+                      className={`flex gap-2.5 sm:gap-3 p-3 rounded-xl border cursor-pointer transition ${notif.read
                           ? "bg-foreground/3 border-border/30 opacity-70"
                           : "bg-brand-deep/5 border-brand-deep/20 hover:bg-brand-deep/10"
-                      }`}
+                        }`}
                     >
-                      <div className={`shrink-0 mt-0.5 flex h-8 w-8 items-center justify-center rounded-full ${
-                        notif.type === "new_customer"
+                      <div className={`shrink-0 mt-0.5 flex h-8 w-8 items-center justify-center rounded-full ${notif.type === "new_customer"
                           ? "bg-green-100 text-green-600"
                           : notif.type === "leave_request" || notif.type === "leave_cancelled"
                             ? "bg-blue-100 text-blue-600"
                             : "bg-brand/10 text-brand-deep"
-                      }`}>
+                        }`}>
                         {notif.type === "new_customer" ? (
                           <UserPlus size={15} />
                         ) : notif.type === "leave_request" || notif.type === "leave_cancelled" ? (
@@ -514,7 +523,7 @@ function AdminDashboard() {
                     // Default status is 'Delivered' (unless on leave or cancelled manually)
                     const status = onLeave ? "Cancelled" : (log ? (log.status === "Cancelled" ? "Cancelled" : "Delivered") : "Delivered");
                     const tiffinName = tiffins.find(t => String(t.id) === String(tiffinId))?.name || `Plan ${tiffinId}`;
-                    
+
                     return (
                       <tr key={`${cust.id}-${tiffinId}`} className={`transition ${onLeave ? 'bg-blue-500/5' : 'hover:bg-foreground/5'}`}>
                         <td className="px-2 sm:px-4 py-3 font-medium flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
@@ -523,9 +532,8 @@ function AdminDashboard() {
                         </td>
                         <td className="px-4 py-3 text-foreground/70 hidden sm:table-cell">{cust.address || "Hostel Room"}</td>
                         <td className="px-2 py-3 text-center">
-                          <span className={`text-[10px] sm:text-xs font-bold px-2 py-1 rounded-md ${
-                            status === 'Delivered' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                          }`}>
+                          <span className={`text-[10px] sm:text-xs font-bold px-2 py-1 rounded-md ${status === 'Delivered' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                            }`}>
                             {status}
                           </span>
                         </td>
@@ -598,8 +606,8 @@ function AdminDashboard() {
                       {messTiffins.map(tiffin => (
                         <label key={tiffin.id} className="flex items-center justify-between gap-2 cursor-pointer text-sm p-1.5 hover:bg-foreground/5 rounded-lg">
                           <div className="flex items-center gap-2">
-                            <input 
-                              type="checkbox" 
+                            <input
+                              type="checkbox"
                               className="rounded text-brand-deep focus:ring-brand-deep/50"
                               checked={addTiffins.includes(String(tiffin.id))}
                               onChange={(e) => {
@@ -618,12 +626,23 @@ function AdminDashboard() {
                     </div>
                   </div>
                   <div className="space-y-2">
+                    <label className="text-sm font-semibold">Date of Joining</label>
+                    <input
+                      type="date"
+                      value={addJoinedAt}
+                      max={todayDateStr}
+                      onChange={e => setAddJoinedAt(e.target.value)}
+                      className="w-full rounded-xl bg-foreground/5 border-none px-4 py-3 text-sm focus:ring-2 focus:ring-brand-deep/50"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
                     <label className="text-sm font-semibold">Advance Payment</label>
-                    <input 
-                      type="number" 
-                      value={addAdvance} 
-                      onChange={e => setAddAdvance(Number(e.target.value) || 0)} 
-                      className="w-full rounded-xl bg-foreground/5 border-none px-4 py-3 text-sm focus:ring-2 focus:ring-brand-deep/50" 
+                    <input
+                      type="number"
+                      value={addAdvance}
+                      onChange={e => setAddAdvance(Number(e.target.value) || 0)}
+                      className="w-full rounded-xl bg-foreground/5 border-none px-4 py-3 text-sm focus:ring-2 focus:ring-brand-deep/50"
                       min="0"
                     />
                   </div>
@@ -684,7 +703,7 @@ function AdminDashboard() {
                       <button onClick={() => openCustEdit(cust)} className="p-2 text-foreground/50 hover:text-brand-deep transition" title="Edit Customer">
                         <Edit size={16} />
                       </button>
-                      <button 
+                      <button
                         onClick={() => deleteUser(cust.id)}
                         className="p-2 text-foreground/50 hover:text-red-500 transition" title="Delete User"
                       >
@@ -727,23 +746,23 @@ function AdminDashboard() {
                   {availableBillingMonths.find(m => m.value === selectedBillingMonth)?.label || selectedBillingMonth} Invoicing
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {fetchingBills 
-                    ? "Loading records..." 
-                    : (bills.length > 0 
-                      ? `${bills.length} finalized invoice(s) for this month.` 
+                  {fetchingBills
+                    ? "Loading records..."
+                    : (bills.length > 0
+                      ? `${bills.length} finalized invoice(s) for this month.`
                       : "No invoices generated yet for this period. Click generate to create or recalculate.")}
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-wrap shrink-0 self-start sm:self-center">
-                <button 
-                  onClick={handleGenerateBills} 
+                <button
+                  onClick={handleGenerateBills}
                   disabled={generatingBills || sendingBillingEmail}
                   className="rounded-lg bg-brand-deep px-3.5 py-2 text-xs font-bold text-white transition hover:bg-brand disabled:opacity-50"
                 >
                   {generatingBills ? "Generating..." : `Generate / Update Invoices`}
                 </button>
-                <button 
-                  onClick={handleSendBillingEmail} 
+                <button
+                  onClick={handleSendBillingEmail}
                   disabled={sendingBillingEmail || generatingBills}
                   className="rounded-lg bg-amber-600 hover:bg-amber-700 px-3.5 py-2 text-xs font-bold text-white transition disabled:opacity-50 flex items-center gap-1.5 shadow-sm"
                   title="Trigger automated email of this month's bills to admin"
@@ -753,7 +772,7 @@ function AdminDashboard() {
                 </button>
               </div>
             </div>
-            
+
             <UserSearchInput
               value={billingSearch}
               onChange={setBillingSearch}
@@ -790,8 +809,8 @@ function AdminDashboard() {
                     const bill = getCustomerBill(cust.id);
                     const custMessTiffins = tiffins.filter(t => (cust.tiffinIds || []).includes(String(t.id)));
                     const monthlyTotal = custMessTiffins.reduce((s, t) => s + Number(t.price || 0), 0);
-                    const advanceApplied = bill && bill.advance_deducted !== undefined 
-                      ? bill.advance_deducted 
+                    const advanceApplied = bill && bill.advance_deducted !== undefined
+                      ? bill.advance_deducted
                       : Math.min(monthlyTotal, cust.advancePayment || 0);
                     const totalAmt = bill ? bill.total_amount : monthlyTotal;
                     const payable = bill ? bill.payable_amount : Math.max(0, totalAmt - advanceApplied);
@@ -818,11 +837,10 @@ function AdminDashboard() {
                             <button
                               type="button"
                               onClick={() => handleToggleBillStatus(bill.id, bill.status)}
-                              className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold transition shadow-sm ${
-                                bill.status === "Paid" 
-                                  ? "bg-green-100 text-green-700 hover:bg-green-200" 
+                              className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold transition shadow-sm ${bill.status === "Paid"
+                                  ? "bg-green-100 text-green-700 hover:bg-green-200"
                                   : "bg-amber-100 text-amber-700 hover:bg-amber-200"
-                              }`}
+                                }`}
                               title="Click to toggle Paid/Unpaid"
                             >
                               {bill.status}
@@ -947,13 +965,12 @@ function AdminDashboard() {
                             {days} day{days > 1 ? "s" : ""}
                           </td>
                           <td className="px-4 py-3 text-center">
-                            <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                              isPast
+                            <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${isPast
                                 ? "bg-foreground/10 text-foreground/60"
                                 : isOngoing
                                   ? "bg-amber-100 text-amber-700"
                                   : "bg-blue-100 text-blue-700"
-                            }`}>
+                              }`}>
                               {isPast ? "Completed" : isOngoing ? "Ongoing" : "Upcoming"}
                             </span>
                           </td>
@@ -974,17 +991,23 @@ function AdminDashboard() {
 
       {/* Edit Customer Dialog */}
       <Dialog open={isCustEditOpen} onOpenChange={setIsCustEditOpen}>
-        <DialogContent className="sm:max-w-[425px] bg-background/95 backdrop-blur-2xl border border-border/50 shadow-2xl rounded-3xl">
+        <DialogContent className="sm:max-w-[425px] bg-background/95 backdrop-blur-2xl border border-border/50 shadow-2xl rounded-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl font-bold">Edit Customer</DialogTitle>
           </DialogHeader>
           {editingCust && (
             <form onSubmit={handleSaveCust} className="space-y-4 mt-4">
-              {editingCust.createdAt && (
-                <div className="text-xs font-semibold text-muted-foreground bg-foreground/5 px-3 py-2 rounded-xl border border-border/40">
-                  Joined On: <span className="text-foreground">{format(new Date(editingCust.createdAt), "dd MMM yyyy")}</span>
-                </div>
-              )}
+              <div className="space-y-2">
+                <label className="text-sm font-semibold">Date of Joining</label>
+                <input
+                  type="date"
+                  value={custJoinedAt}
+                  max={todayDateStr}
+                  onChange={e => setCustJoinedAt(e.target.value)}
+                  className="w-full rounded-xl bg-foreground/5 border-none px-4 py-3 text-sm focus:ring-2 focus:ring-brand-deep/50"
+                  required
+                />
+              </div>
               <div className="space-y-2">
                 <label className="text-sm font-semibold">Name</label>
                 <input type="text" required value={custName} onChange={e => setCustName(e.target.value)} className="w-full rounded-xl bg-foreground/5 border-none px-4 py-3 text-sm focus:ring-2 focus:ring-brand-deep/50" />
@@ -1003,8 +1026,8 @@ function AdminDashboard() {
                   {messTiffins.map(tiffin => (
                     <label key={tiffin.id} className="flex items-center justify-between gap-2 cursor-pointer text-sm p-1.5 hover:bg-foreground/5 rounded-lg">
                       <div className="flex items-center gap-2">
-                        <input 
-                          type="checkbox" 
+                        <input
+                          type="checkbox"
                           className="rounded text-brand-deep focus:ring-brand-deep/50"
                           checked={custTiffins.includes(String(tiffin.id))}
                           onChange={(e) => {
@@ -1024,11 +1047,11 @@ function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-semibold">Advance Payment (Optional)</label>
-                <input 
-                  type="number" 
-                  value={custAdvance} 
-                  onChange={e => setCustAdvance(Number(e.target.value) || 0)} 
-                  className="w-full rounded-xl bg-foreground/5 border-none px-4 py-3 text-sm focus:ring-2 focus:ring-brand-deep/50" 
+                <input
+                  type="number"
+                  value={custAdvance}
+                  onChange={e => setCustAdvance(Number(e.target.value) || 0)}
+                  className="w-full rounded-xl bg-foreground/5 border-none px-4 py-3 text-sm focus:ring-2 focus:ring-brand-deep/50"
                   min="0"
                 />
               </div>
@@ -1091,19 +1114,17 @@ function AdminDashboard() {
               <div
                 key={notif.id}
                 onClick={() => !notif.read && markNotificationRead(notif.id)}
-                className={`flex gap-2.5 sm:gap-3 p-3 rounded-xl border cursor-pointer transition ${
-                  notif.read
+                className={`flex gap-2.5 sm:gap-3 p-3 rounded-xl border cursor-pointer transition ${notif.read
                     ? "bg-foreground/3 border-border/30 opacity-60"
                     : "bg-brand-deep/5 border-brand-deep/15 hover:bg-brand-deep/10"
-                }`}
+                  }`}
               >
-                <div className={`shrink-0 mt-0.5 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full ${
-                  notif.type === "new_customer"
+                <div className={`shrink-0 mt-0.5 flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full ${notif.type === "new_customer"
                     ? "bg-green-100 text-green-600"
                     : notif.type === "leave_request" || notif.type === "leave_cancelled"
                       ? "bg-blue-100 text-blue-600"
                       : "bg-brand/10 text-brand-deep"
-                }`}>
+                  }`}>
                   {notif.type === "new_customer" ? (
                     <UserPlus size={16} />
                   ) : notif.type === "leave_request" || notif.type === "leave_cancelled" ? (

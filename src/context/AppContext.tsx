@@ -9,7 +9,7 @@ interface AppContextType {
   currentUser: User | null;
   login: (email: string, pass: string) => Promise<boolean>;
   logout: () => void;
-  signup: (data: Omit<User, "id" | "role"> & { tiffin_id?: string | number; tiffin_ids?: string[] }) => Promise<boolean>;
+  signup: (data: Omit<User, "id" | "role"> & { joined_at?: string; tiffin_id?: string | number; tiffin_ids?: string[] }) => Promise<boolean>;
 
   // Data
   users: User[];
@@ -292,7 +292,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     window.location.href = "/";
   };
 
-  const signup = async (data: Omit<User, "id" | "role"> & { tiffin_id?: string | number; tiffin_ids?: string[] }) => {
+  const signup = async (data: Omit<User, "id" | "role"> & { joined_at?: string; tiffin_id?: string | number; tiffin_ids?: string[] }) => {
     try {
       const selectedTiffinIds = data.tiffin_ids || (data.tiffin_id ? [String(data.tiffin_id)] : (data.tiffinIds || []));
       const res = await api.register({
@@ -301,6 +301,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         password: data.password || "",
         ...(data.phone !== undefined ? { phone: data.phone } : {}),
         ...(data.address !== undefined ? { address: data.address } : {}),
+        ...(data.joined_at ? { joined_at: data.joined_at } : {}),
         ...(selectedTiffinIds.length > 0 ? { tiffin_ids: selectedTiffinIds, tiffin_id: selectedTiffinIds[0] } : {})
       });
       // Backend may return access_token + user (similar to login), or just user
@@ -317,7 +318,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         address: u.address || data.address,
         tiffinIds: u.tiffins ? u.tiffins.map((t: any) => String(t.id)) : (Array.isArray(u.tiffin_ids) ? u.tiffin_ids.map(String) : selectedTiffinIds),
         advancePayment: 0,
-        createdAt: u.created_at || new Date().toISOString()
+        createdAt: u.created_at || data.joined_at || new Date().toISOString()
       };
       setCurrentUser(newUser);
       return true;
@@ -357,6 +358,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (payload["advancePayment"] !== undefined) {
           payload["advance_payment"] = payload["advancePayment"];
           delete payload["advancePayment"];
+        }
+        if (payload["createdAt"]) {
+          payload["joined_at"] = String(payload["createdAt"]).split("T")[0];
+          delete payload["createdAt"];
         }
         await api.updateCustomer(id, payload);
         setUsers(prev => prev.map(u => u.id === id ? { ...u, ...data } : u));
